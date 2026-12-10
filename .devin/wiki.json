@@ -1,161 +1,145 @@
 {
   "repo_notes": [
     {
-      "content": ""
+      "content": "JSON-KG (JSON Knowledge Graph) produces a compact, machine-readable graph of the actual structure of a Text-Fabric dataset. Its primary purpose is to ground LLM-assisted query work in the real object types, feature names, datatypes, descriptions, and observed feature/type value distributions of a specific corpus; a secondary purpose is interactive visualization of that same structure. The reference implementation targets the Nestle 1904 Greek New Testament Text-Fabric dataset (CenterBLC/N1904, version 1.0.0). The checked export contains 10 object-type nodes, 56 node-feature nodes, 5 edge-feature nodes, and 228 directed 'valid on' edges. The graph summarizes observed applicability; it does not contain individual text objects, does not enforce query correctness, and does not implement LLM calls or evaluation. LLM integration remains outside the notebooks. Prioritize documentation of the two-notebook pipeline, the exact JSON schema (nodes + edges + freqDetail), the special handling of otype and oslots, frequency truncation semantics, and the Cytoscape.js viewer. Reuse of feature-inspection logic from the author's Doc4TF project is intentional.",
+      "author": "Tony Jurg"
+    },
+    {
+      "content": "Key design constraints that documentation must respect: (1) valid_on records only observed feature/type associations from the extraction, not a declared schema of permissible applications; (2) frequency lists are truncated at ten value-frequency pairs and a truncated list is only a summary—an omitted value may still exist in the corpus; (3) otype and oslots appear as feature nodes but receive empty valid_on lists by deliberate exception because they supply essential Text-Fabric structure; (4) the graph does not encode target-type constraints of underlying edge links, joint conditions, co-occurrence, or passage locations; (5) totals are observation counts for a feature/type pair, not confidence scores and not necessarily comparable across features."
+    },
+    {
+      "content": "Repository artifacts that must be treated as authoritative for the reviewed snapshot (commit eb1947f15f35c8e77f75d88f53fcbb3affcb072c): create_knowledge_graph.ipynb, generate_cytoscape_html.ipynb, n1904_knowledge_graph.json (canonical graph), n1904_elements.json, node_positions.json, and n1904_graph_contextmenu.html. The position file is an input to the second notebook; the canonical JSON is the primary grounding material for downstream LLM use."
     }
   ],
   "pages": [
     {
       "title": "Overview",
-      "purpose": "High-level introduction to the TF Knowledge Graph project: its purpose, the N1904 dataset it targets, the two-phase pipeline, and the outputs it produces. Links to child pages for setup and architecture details.",
+      "purpose": "High-level introduction to JSON-KG: why a Text-Fabric query assistant needs the actual object types, feature names, metadata, and observed value summaries of a specific dataset rather than general linguistic knowledge; the two use cases (LLM grounding and interactive visualization); the N1904-TF worked example; the two-notebook construction workflow; and the deliberate limits of the exported graph (no individual objects, no query enforcement, no implemented LLM component).",
       "page_notes": [
         {
-          "content": ""
+          "content": "Emphasize that an object-type node such as otype::verse represents the type, not a particular verse, and a feature node such as feature::lemma represents a feature definition, not a lexical item. The export is a graph of dataset metadata, not a reproduction of the full Text-Fabric corpus graph."
         }
       ]
     },
     {
       "title": "Getting Started",
-      "purpose": "Step-by-step guide for setting up the environment, installing dependencies (Text-Fabric, Jupyter), cloning the repository, and running the two notebooks end-to-end. Covers the .gitignore conventions and project layout.",
+      "purpose": "Practical setup: required environment (Text-Fabric + Jupyter), loading CenterBLC/N1904 version 1.0.0 without additional modules, running the two notebooks in sequence, expected output files, and the fact that the repository does not ship an environment lockfile or embed dataset version/extraction manifest inside the JSON.",
       "parent": "Overview",
       "page_notes": [
         {
-          "content": ""
+          "content": "Reproduction requires retaining the notebook settings and the exact repository revision used for the checked artifacts. The extraction explicitly loads the base dataset only."
         }
       ]
     },
     {
       "title": "Pipeline Architecture",
-      "purpose": "Explains the overall two-phase data flow from the Text-Fabric N1904 dataset through JSON extraction to interactive HTML visualization. Describes the Mermaid flowchart in the README and how the four key artifacts (n1904_knowledge_graph.json, n1904_elements.json, node_positions.json, n1904_graph_contextmenu.html) relate to each other.",
+      "purpose": "Document the complete two-phase flow shown in the repository diagram: Text-Fabric dataset → create_knowledge_graph.ipynb → n1904_knowledge_graph.json (canonical) → generate_cytoscape_html.ipynb (consuming also node_positions.json) → n1904_elements.json + n1904_graph_contextmenu.html. Clarify which arrows are implemented and which represent the intended downstream LLM-grounding use that is not implemented inside this repository.",
       "parent": "Overview",
       "page_notes": [
         {
-          "content": ""
+          "content": "The position file is an external input to the visualization notebook; missing coordinates fall back to zero, although the checked position file covers all 71 nodes."
         }
       ]
     },
     {
       "title": "Phase 1 — Knowledge Graph Extraction",
-      "purpose": "Overview of the extraction phase: how create_knowledge_graph.ipynb reads the Text-Fabric N1904 corpus and produces the JSON knowledge graph. Links to child pages covering the notebook logic and the output data format.",
+      "purpose": "Overview of create_knowledge_graph.ipynb: loading the dataset, reusing Doc4TF-style feature inspection, iterating node and edge features, calling freqList(nodeType) for available object types, building directed feature→type edges, populating valid_on lists from observed associations, and writing the canonical JSON. Note the deliberate skip of frequency analysis for the special features otype and oslots.",
       "page_notes": [
         {
-          "content": ""
+          "content": "A nonempty frequency list or nonzero integer result creates a feature/type summary. For lists the notebook sums all frequencies then retains at most ten value-frequency pairs; an integer result is represented by a single synthetic ['Link', count] pair."
         }
       ]
     },
     {
       "title": "create_knowledge_graph.ipynb — Notebook Internals",
-      "purpose": "Deep dive into the extraction notebook: initialization via tf.app.use, the Doc4TF feature-analysis loop, the processFeature() and getFeatureDescription() helper functions, the featureDict staging structure, namespacing conventions (feature:: and otype:: prefixes), and the final json.dump serialization step.",
+      "purpose": "Detailed walkthrough of the extraction notebook: tf.app.use / CenterBLC/N1904 load, metadata extraction, processFeature-style helpers, featureDict staging, construction of otype:: and feature:: identifiers, creation of object-type nodes only from observed summaries, empty valid_on for otype and oslots, and final serialization of the nodes object + edges array.",
       "parent": "Phase 1 — Knowledge Graph Extraction",
       "page_notes": [
         {
-          "content": ""
+          "content": "Object-type nodes are introduced from the summaries themselves; consequently valid_on records observed associations in this extraction, not an independently declared set of all permissible applications."
         }
       ]
     },
     {
-      "title": "n1904_knowledge_graph.json — Output Schema",
-      "purpose": "Documents the structure of the primary JSON output: the top-level 'nodes' and 'edges' keys, node categories (node_type, node_feature, edge_feature), edge 'valid_on' relationships, freqDetail metadata, and provenance fields. Explains how this file is used both for downstream visualization and as a Custom GPT grounding source.",
+      "title": "n1904_knowledge_graph.json — Canonical Schema",
+      "purpose": "Precise documentation of the canonical export format: top-level keys 'nodes' (object keyed by identifier) and 'edges' (array). Node record shapes for object-type nodes (type: node_type, origName) versus feature nodes (type: node_feature or edge_feature, valid_on, featureName, description, datatype). Edge records (from, to, relation: 'valid on', freqDetail). Datatype mapping rules (str→String, other present→Integer, missing→Unknown) and description fallback. Explain that the repository does not publish a separate formal JSON Schema.",
       "parent": "Phase 1 — Knowledge Graph Extraction",
       "page_notes": [
         {
-          "content": ""
+          "content": "freqDetail fields: nodetype (original lowercase name), freq (retained [value, count] pairs), total (pre-truncation sum), truncated (boolean). A truncated list is a summary only; an omitted value may still occur. Totals are not confidence scores. Canonical records contain neither general-purpose properties nor provenance objects; edges have no explicit identifier."
+        },
+        {
+          "content": "Include the literal case-feature example (feature::case valid on phrase/subphrase/word, nominative/accusative/genitive/dative/vocative counts summing to 79518, truncated:false) as the canonical illustration of how an LLM should read the graph."
         }
       ]
     },
     {
       "title": "Phase 2 — Visualization Generation",
-      "purpose": "Overview of the visualization phase: how generate_cytoscape_html.ipynb consumes the JSON artifacts and produces the interactive HTML graph. Links to child pages covering the notebook logic, the node-positions file, and the final HTML output.",
+      "purpose": "Overview of the second notebook: reading the canonical graph plus node_positions.json, converting to Cytoscape.js elements (n1904_elements.json), embedding the elements into the HTML template, and producing the interactive browser viewer. Clarify that presentation records (id, label, x/y, source/target) must not be substituted for the canonical field names.",
       "page_notes": [
         {
-          "content": ""
+          "content": "The notebook does not calculate, save, or infer a layout; it uses Cytoscape's preset layout with the supplied coordinates."
         }
       ]
     },
     {
       "title": "generate_cytoscape_html.ipynb — Notebook Internals",
-      "purpose": "Deep dive into the visualization notebook: how it merges n1904_knowledge_graph.json with node_positions.json, translates the schema into Cytoscape-ready elements (nodes/edges with data and position attributes), the REPLACE_JSON_HERE template injection pattern, and the preset layout configuration.",
+      "purpose": "Internals of the visualization conversion: mapping of canonical nodes/edges into Cytoscape data members, retention of freqDetail on edges, coordinate lookup and zero fallback, template injection pattern, and the fact that the checked position file covers all 71 exported nodes.",
+      "parent": "Phase 2 — Visualization Generation"
+    },
+    {
+      "title": "n1904_graph_contextmenu.html — Interactive Viewer",
+      "purpose": "Document the delivered HTML viewer: color coding (object types blue, node features green, edge features yellow), hover metadata and frequency tooltips, neighborhood highlighting on node tap, context-menu commands for full node/edge details (including the raw freqDetail and truncation flag), external CDN loading of Cytoscape.js 3.26.0 and the context-menu plugin, and the distinction between the static repository screenshot and the live interactive file.",
       "parent": "Phase 2 — Visualization Generation",
       "page_notes": [
         {
-          "content": ""
+          "content": "For truncated distributions the tooltip's visible counts need not sum to the stated total; the edge context menu exposes the full freqDetail so the truncation flag can be inspected."
         }
       ]
     },
     {
-      "title": "n1904_graph_contextmenu.html — Interactive Visualization",
-      "purpose": "Documents the self-contained HTML output file: the embedded graph-data JSON block, Cytoscape.js initialization, color-coded node styling (node_type=blue, node_feature=green, edge_feature=yellow), the context-menu extension (info-node / info-edge commands), the tooltip engine, and the neighborhood-highlighting tap interaction.",
-      "parent": "Phase 2 — Visualization Generation",
+      "title": "Primary Use — Grounding an LLM",
+      "purpose": "Explain how the canonical graph is intended to answer concrete structural questions for a query assistant: which object types exist, exact feature names, node vs edge feature, observed valid_on associations, retained value summaries and counts. Use the nominative-words / feature::case example. Stress that the notebooks implement neither model calls, retrieval, assistant instructions, query validation, nor any force-compliance mechanism; applications must treat the graph as reference material and still verify proposed queries against the live Text-Fabric dataset. No reduction in hallucinations is measured by this repository.",
       "page_notes": [
         {
-          "content": ""
+          "content": "Limits of negative conclusions: absence from a truncated table does not prove absence from the corpus; absence of a graph edge does not prove Text-Fabric prohibits the combination; the export cannot answer joint conditions, co-occurrence, or location questions."
         }
       ]
     },
     {
-      "title": "N1904 Linguistic Data Model",
-      "purpose": "Overview of the Nestle 1904 Greek New Testament data model as represented in the knowledge graph. Explains the otype hierarchy and the feature taxonomy. Links to child pages for structural node types and linguistic features.",
+      "title": "N1904 Snapshot Characteristics",
+      "purpose": "Report the concrete counts obtained from the checked artifacts (10 object-type nodes: book, chapter, verse, sentence, group, wg, clause, phrase, subphrase, word; 56 node-feature nodes; 5 edge-feature nodes; 71 total nodes; 228 valid-on edges; 122 truncated frequency records; 106 non-truncated; 71 node-position entries). Emphasize that these figures characterize this saved example, not invariant properties of Text-Fabric or of a general graph format. Note agreement among canonical graph, elements, positions, and embedded HTML data.",
       "page_notes": [
         {
-          "content": ""
+          "content": "Re-running the extraction requires a working Text-Fabric/Jupyter environment and access to the specified dataset version; the JSON itself does not embed dataset version or an extraction manifest."
         }
       ]
     },
     {
       "title": "Node Type Hierarchy (otype)",
-      "purpose": "Describes each otype level in the N1904 corpus: book → chapter → verse → sentence → group → clause → wg (word group) → phrase → subphrase → word. Covers the parent/sibling edge features that establish the tree structure and the oslots edge feature that maps containers to word slots.",
-      "parent": "N1904 Linguistic Data Model",
-      "page_notes": [
-        {
-          "content": ""
-        }
-      ]
+      "purpose": "Describe the ten represented object types in the N1904 extraction and how they appear as otype::* nodes. Explain that object-type nodes are created from observed feature summaries and that the special structural features otype and oslots are present as feature nodes but deliberately lack frequency edges.",
+      "parent": "N1904 Snapshot Characteristics"
     },
     {
-      "title": "Feature Taxonomy",
-      "purpose": "Catalogs all node features and edge features in the N1904 dataset grouped by category: morphological features (case, gender, number, person, tense, voice, mood, morph, sp), lexical features (lemma, gloss, strong, ln, trans), textual representation features (text, unicode, unaccent, translit, normalized), structural/syntactic features (rule, crule, clausetype, role, junction), relational edge features (parent, sibling, subjref, frame), and reference features (ref, nodeid, id, book, chapter, verse). Explains the valid_on constraint and freqDetail statistics.",
-      "parent": "N1904 Linguistic Data Model",
-      "page_notes": [
-        {
-          "content": ""
-        }
-      ]
+      "title": "Feature Taxonomy and valid_on",
+      "purpose": "Catalog the node features and edge features present in the export, grouped by linguistic or structural role where helpful, and explain the meaning of the valid_on list and the attached freqDetail statistics. Remind readers that valid_on is observational, frequency lists may be truncated, and edge features are summarized by synthetic Link counts when the underlying freqList returns an integer.",
+      "parent": "N1904 Snapshot Characteristics"
     },
     {
       "title": "Documentation Site (GitHub Pages)",
-      "purpose": "Explains how the repository is published as a GitHub Pages site using Jekyll. Covers the _layouts/default.html template, the index.md entrypoint, the Mermaid.js diagram rendering pipeline, and the Liquid template patterns used to surface README content on the web.",
+      "purpose": "How the repository is published: Jekyll layout, index.md that ingests the README, Mermaid rendering of the pipeline diagram, and the static assets (logo, screenshot, interactive HTML, JSON files) served from the same site.",
       "page_notes": [
         {
-          "content": ""
-        }
-      ]
-    },
-    {
-      "title": "_layouts/default.html — Site Layout",
-      "purpose": "Details the Jekyll layout file: the Liquid template variables ({{ content }}, {{ page.title }}), the CSS constraints (960px max-width, system font stack), and the client-side Mermaid.js integration (DOMContentLoaded listener, renderMermaidBlocks function, mermaid.initialize with startOnLoad:false and securityLevel:loose, and mermaid.run).",
-      "parent": "Documentation Site (GitHub Pages)",
-      "page_notes": [
-        {
-          "content": ""
-        }
-      ]
-    },
-    {
-      "title": "index.md — Documentation Entrypoint",
-      "purpose": "Explains the index.md file's role as the GitHub Pages landing page: its Jekyll front matter (layout: default, title: TF Knowledge Graph), the {% capture %} / {% include_relative %} pattern that ingests README.md, and the markdownify filter that renders it as HTML.",
-      "parent": "Documentation Site (GitHub Pages)",
-      "page_notes": [
-        {
-          "content": ""
+          "content": "The interactive graph HTML still depends on external CDNs for Cytoscape.js and the context-menu plugin."
         }
       ]
     },
     {
       "title": "Glossary",
-      "purpose": "Definitions of all codebase-specific terms, domain concepts, abbreviations, and jargon that an onboarding engineer needs to understand when working with this repository. Each entry includes code pointers.",
+      "purpose": "Concise definitions of domain and project terms needed by an onboarding reader: Text-Fabric, otype, oslots, node feature vs edge feature, valid_on, freqDetail, truncated, JSON-KG, canonical graph vs Cytoscape elements, Doc4TF heritage, N1904-TF / CenterBLC/N1904, and the distinction between grounding material and an implemented assistant.",
       "page_notes": [
         {
-          "content": ""
+          "content": "Include short code/file pointers where a term is realized (e.g., create_knowledge_graph.ipynb for extraction, n1904_knowledge_graph.json for the canonical schema)."
         }
       ]
     }
