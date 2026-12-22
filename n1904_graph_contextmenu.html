@@ -10865,6 +10865,19 @@
       });
       
       const tooltip = document.getElementById('tooltip');
+
+      // Only fixed table structure is markup; graph values are always text.
+      function appendTooltipRow(parent, values, tags = ['td', 'td'], emphasize = false) {
+        const row = document.createElement('tr');
+        values.forEach((value, index) => {
+          const cell = document.createElement(tags[index]);
+          const content = emphasize ? document.createElement('strong') : cell;
+          content.textContent = String(value ?? '');
+          if (emphasize) cell.append(content);
+          row.append(cell);
+        });
+        parent.append(row);
+      }
       
       // Display tooltips on mouseover only if the element is not faded.
       cy.on('mouseover', 'node, edge', function(evt) {
@@ -10875,27 +10888,27 @@
         }
         
         const d = ele.data();
+        const table = document.createElement('table');
         if (ele.isNode()) {
-          // Build a table for node tooltip details.
-          let tipText = "<table>";
-          tipText += "<tr><th>Label</th><td>" + d.label + "</td></tr>";
-          tipText += "<tr><th>Type</th><td>" + d.type + "</td></tr>";
-          tipText += "<tr><th>Description</th><td>" + (d.description || "(none)") + "</td></tr>";
-          tipText += "<tr><th>Datatype</th><td>" + (d.datatype || "(none)") + "</td></tr>";
-          tipText += "</table>";
-          tooltip.innerHTML = tipText;
+          appendTooltipRow(table, ['Label', d.label], ['th', 'td']);
+          appendTooltipRow(table, ['Type', d.type], ['th', 'td']);
+          appendTooltipRow(table, ['Description', d.description || '(none)'], ['th', 'td']);
+          appendTooltipRow(table, ['Datatype', d.datatype || '(none)'], ['th', 'td']);
+          tooltip.replaceChildren(table);
         } else {
-          // For edges, show a table with frequency information if available.
+          // Frequency values are data, including strings that resemble HTML.
           if (d.freqDetail && Array.isArray(d.freqDetail.freq)) {
-            let tableHtml = "<table><thead><tr><th>Value</th><th>Count</th></tr></thead><tbody>";
-            for (let pair of d.freqDetail.freq) {
-              tableHtml += `<tr><td>${pair[0]}</td><td>${pair[1]}</td></tr>`;
+            const head = document.createElement('thead');
+            appendTooltipRow(head, ['Value', 'Count'], ['th', 'th']);
+            const body = document.createElement('tbody');
+            for (const pair of d.freqDetail.freq) {
+              appendTooltipRow(body, [pair[0], pair[1]]);
             }
-            if (d.freqDetail.hasOwnProperty('total')) {
-              tableHtml += `<tr><td><strong>Stated total</strong></td><td><strong>${d.freqDetail.total}</strong></td></tr>`;
+            if (Object.prototype.hasOwnProperty.call(d.freqDetail, 'total')) {
+              appendTooltipRow(body, ['Stated total', d.freqDetail.total], ['td', 'td'], true);
             }
-            tableHtml += "</tbody></table>";
-            tooltip.innerHTML = tableHtml;
+            table.append(head, body);
+            tooltip.replaceChildren(table);
           } else {
             tooltip.textContent = "No frequency info.";
           }
